@@ -192,7 +192,7 @@ begin
   if (select count(*) from masa_participants where map_status = 'generating') >= p_max then return; end if;
   return query
     update masa_participants set map_status = 'generating', status_at = now(), attempts = attempts + 1
-    where id = (select id from masa_participants where map_status = 'queued' order by created_at limit 1 for update skip locked)
+    where id = (select id from masa_participants where map_status = 'queued' order by status_at limit 1 for update skip locked)
     returning *;
 end $$;
 
@@ -244,7 +244,7 @@ begin
         'map_text', p.map_text, 'check_result', p.check_result, 'world', p.world, 'style', p.style,
         'has_map', p.map_path is not null, 'attempts', p.attempts, 'error', p.error,
         'approved', p.approved, 'typo_note', p.typo_note,
-        'status_at', p.status_at, 'created_at', p.created_at) order by p.created_at)
+        'status_at', p.status_at, 'updated_at', p.updated_at, 'created_at', p.created_at) order by p.created_at)
       from masa_participants p where p.workshop_id = w.id), '[]'::json));
 end $$;
 
@@ -279,3 +279,43 @@ returns text language sql security definer set search_path = public as $$
   where w.admin_key = p_admin and p.id = p_id;
 $$;
 grant execute on function masa_admin_me_token(text, uuid) to anon, authenticated;
+
+-- ===== גרסה 1.4: קישור שיתוף נפרד, לקריאה בלבד. בלי הסיפור הגולמי ובלי עריכה =====
+alter table masa_participants add column if not exists share text;
+update masa_participants set share = replace(gen_random_uuid()::text, '-', '') where share is null;
+alter table masa_participants alter column share set default replace(gen_random_uuid()::text, '-', '');
+create unique index if not exists masa_participants_share on masa_participants(share);
+
+create or replace function masa_share(p_share text)
+returns json language sql security definer set search_path = public as $$
+  select json_build_object('name', p.name, 'form', p.form, 'summary', p.summary, 'has_map', p.map_path is not null,
+    'stations', (select json_agg(json_build_object('stage', s->>'stage', 'heading', s->>'heading', 'sub', s->>'sub') order by n)
+                 from jsonb_array_elements(p.map_text->'stations') with ordinality t(s, n)),
+    'workshop', json_build_object('name', w.name))
+  from masa_participants p join masa_workshops w on w.id = p.workshop_id where p.share = p_share;
+$$;
+grant execute on function masa_share(text) to anon, authenticated;
+
+-- הקישור של המשתתפת לעצמה: מחזיר את מזהה השיתוף
+create or replace function masa_my_share(p_token text)
+returns text language sql security definer set search_path = public as $$
+  select share from masa_participants where token = p_token;
+$$;
+grant execute on function masa_my_share(text) to anon, authenticated;
+
+-- העמדה מקבלת מעכשיו רק קישור שיתוף
+create or replace function masa_admin_me_token(p_admin text, p_id uuid)
+returns text language sql security definer set search_path = public as $$
+  select p.share from masa_participants p join masa_workshops w on w.id = p.workshop_id
+  where w.admin_key = p_admin and p.id = p_id;
+$$;
+
+-- עריכת הסיפור הכתוב על ידי המשתתפת
+create or replace function masa_edit_story(p_token text, p_narrative text)
+returns json language plpgsql security definer set search_path = public as $$
+begin
+  update masa_participants set summary = jsonb_set(coalesce(summary, '{}'::jsonb), '{narrative}', to_jsonb(left(p_narrative, 2500))), updated_at = now()
+  where token = p_token;
+  return json_build_object('ok', found);
+end $$;
+grant execute on function masa_edit_story(text, text) to anon, authenticated;

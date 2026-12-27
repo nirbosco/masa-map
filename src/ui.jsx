@@ -1,5 +1,4 @@
-import React from "react";
-import { g } from "./api.js";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const P = {
   up: "M6 15l6-6 6 6",
@@ -14,6 +13,8 @@ const P = {
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   qr: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z",
   warn: "M12 3l10 18H2L12 3zm0 7v5m0 3v.5",
+  share: "M12 3v12M7.5 7.5L12 3l4.5 4.5M5 12v8h14v-8",
+  zoom: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10 3a3 3 0 100-6 3 3 0 000 6z",
 };
 export function Icon({ n, size = 20 }) {
@@ -24,57 +25,154 @@ export function Icon({ n, size = 20 }) {
   );
 }
 
-export function Summary({ s, f }) {
+// סיכום מילולי. שדות ריקים פשוט לא מופיעים
+export function Summary({ s, story }) {
   if (!s) return null;
+  const threads = (Array.isArray(s.threads) ? s.threads : []).filter((t) => String(t ?? "").trim());
   return (
     <section className="summary">
       <h2 style={{ fontSize: 26, marginBottom: 12 }}>הסיפור של הדרך</h2>
       {s.essence && <p className="q" style={{ marginBottom: 14 }}>{s.essence}</p>}
-      {s.narrative && <p className="narr">{s.narrative}</p>}
-      {s.threads?.length > 0 && <>
+      {story ?? (s.narrative && <p className="narr">{s.narrative}</p>)}
+      {threads.length > 0 && <>
         <h3>מה חוזר לאורך הדרך</h3>
-        <ul>{s.threads.map((t, i) => <li key={i}>{t}</li>)}</ul>
+        <ul>{threads.map((t, i) => <li key={i}>{t}</li>)}</ul>
       </>}
-      <div className="kv">
-        {s.anchor && <div><h3>העוגן</h3><p>{s.anchor}</p></div>}
-        {s.compass && <div><h3>המצפן</h3><p>{s.compass}</p></div>}
-      </div>
-      {s.edge && <>
-        <h3>מה כדאי לשים לב אליו</h3>
-        <p>{s.edge}</p>
-      </>}
+      {(s.anchor || s.compass) && (
+        <div className="kv">
+          {s.anchor && <div><h3>העוגן</h3><p>{s.anchor}</p></div>}
+          {s.compass && <div><h3>המצפן</h3><p>{s.compass}</p></div>}
+        </div>
+      )}
       {s.question && <>
-        <h3>שאלה {g(f, "שתלך איתך", "שתלך איתך")} הלאה</h3>
+        <h3>שאלה שתלך איתך הלאה</h3>
         <p className="q">{s.question}</p>
       </>}
     </section>
   );
 }
 
-// הדפסה ב-A3 לרוחב: חלון נפרד עם התמונה בלבד
+// טוען תמונה עד הסוף לפני שמציגים אותה
+export function loadImage(src, cors) {
+  return new Promise((res, rej) => {
+    const i = new Image();
+    if (cors) i.crossOrigin = "anonymous";
+    i.onload = () => res(i);
+    i.onerror = () => rej(new Error("image"));
+    i.src = src;
+  });
+}
+
+// סרגל הפעולות הקבוע. הגובה שלו נמדד, כדי ששום תוכן לא ייעצר מתחתיו
+export function Bar({ children, column, keyboard }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const el = ref.current, root = document.documentElement, vv = window.visualViewport;
+    const measure = () => {
+      const kb = keyboard && vv && vv.scale < 1.05 ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+      el.style.bottom = `${kb}px`;
+      root.style.setProperty("--bar", `${el.offsetHeight + kb}px`);
+      window.dispatchEvent(new Event("masa-bar"));
+    };
+    measure();
+    const ro = window.ResizeObserver ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    vv?.addEventListener("resize", measure);
+    vv?.addEventListener("scroll", measure);
+    return () => {
+      ro?.disconnect();
+      vv?.removeEventListener("resize", measure);
+      vv?.removeEventListener("scroll", measure);
+      root.style.removeProperty("--bar");
+    };
+  }, [keyboard]);
+  return <div ref={ref} className="sticky-actions no-print"><div className={`inner ${column ? "column" : ""}`}>{children}</div></div>;
+}
+
+// המפה על כל המסך: גלילה וצביטה רגילות של הטלפון. כפתור החזרה של הטלפון סוגר
+export function ZoomView({ map, alt, onClose }) {
+  const box = useRef(null);
+  const [src, setSrc] = useState(map.url);
+  const [large, setLarge] = useState(false);
+  const closing = useRef(onClose);
+  closing.current = onClose;
+  const close = () => window.history.back();
+  useEffect(() => {
+    let alive = true;
+    if (map.big) loadImage(map.big).then(() => alive && setSrc(map.big)).catch(() => {});
+    const before = document.activeElement;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.history.pushState({ zoom: 1 }, "");
+    box.current.querySelector("button").focus();
+    const pop = () => closing.current();
+    const key = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      if (e.key !== "Tab") return;
+      const all = [...box.current.querySelectorAll("button")];
+      const i = all.indexOf(document.activeElement);
+      e.preventDefault();
+      all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+    };
+    window.addEventListener("popstate", pop);
+    document.addEventListener("keydown", key);
+    return () => {
+      alive = false;
+      window.removeEventListener("popstate", pop);
+      document.removeEventListener("keydown", key);
+      document.body.style.overflow = overflow;
+      before?.focus?.({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <div className="zoom" role="dialog" aria-modal="true" aria-label={alt} ref={box}>
+      <button className="btn small zoom-close" onClick={close}><Icon n="x" size={18} />סגירה</button>
+      <div className="zoom-scroll">
+        <button className={`zoom-img ${large ? "large" : ""}`} onClick={() => setLarge((x) => !x)} aria-label={large ? "להקטין" : "להגדיל עוד"}>
+          <img src={src} alt={alt} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// הדפסה ב-A3 לרוחב: חלון נפרד עם התמונה בלבד. נבנה ב-DOM, כי השם מגיע מהמשתתפים
 export function printA3(url, title = "מפת המסע") {
   const w = window.open("", "_blank");
   if (!w) return false;
-  w.document.write(`<!doctype html><html dir="rtl"><head><title>${title}</title><style>
-    @page { size: A3 landscape; margin: 0 }
-    html,body { margin:0; height:100%; background:#fff }
-    body { display:flex; align-items:center; justify-content:center }
-    img { width:100vw; height:100vh; object-fit:contain }
-  </style></head><body><img src="${url}" onload="setTimeout(()=>{window.print()},300)"></body></html>`);
-  w.document.close();
+  const d = w.document;
+  d.title = title;
+  d.documentElement.dir = "rtl";
+  const css = d.createElement("style");
+  css.textContent = `@page { size: A3 landscape; margin: 0 }
+    html, body { margin: 0; height: 100%; background: #fff }
+    body { display: flex; align-items: center; justify-content: center; font: 20px Rubik, sans-serif }
+    img { width: 100vw; height: 100vh; object-fit: contain }
+    p { position: absolute; margin: 0 }`;
+  d.head.appendChild(css);
+  const note = d.createElement("p");
+  note.textContent = "טוענים את המפה להדפסה…";
+  d.body.appendChild(note);
+  const img = d.createElement("img");
+  img.alt = "";
+  img.onload = () => { note.remove(); setTimeout(() => { w.focus(); w.print(); }, 300); };
+  img.onerror = () => { note.textContent = "המפה לא נטענה. אפשר לסגור את החלון ולנסות שוב."; };
+  img.src = url;
+  d.body.appendChild(img);
   return true;
 }
 
-// PDF בגודל A3, מתמונה ברזולוציה מלאה
+// PDF בגודל A3. קנבס באייפון מוגבל ל-16.7 מיליון פיקסלים, והמקור מעט גדול מזה
 export async function downloadPdf(url, name) {
   const { jsPDF } = await import("jspdf");
-  const img = await new Promise((res, rej) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  const img = await loadImage(url, true);
+  const k = Math.min(1, Math.sqrt(16000000 / (img.naturalWidth * img.naturalHeight)));
   const c = document.createElement("canvas");
-  c.width = img.naturalWidth; c.height = img.naturalHeight;
-  c.getContext("2d").drawImage(img, 0, 0);
+  c.width = Math.floor(img.naturalWidth * k); c.height = Math.floor(img.naturalHeight * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
   const data = c.toDataURL("image/jpeg", 0.92);
   const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a3" });
-  const W = 420, H = 297, r = img.naturalWidth / img.naturalHeight;
+  const W = 420, H = 297, r = c.width / c.height;
   let w = W, h = W / r;
   if (h > H) { h = H; w = H * r; }
   pdf.addImage(data, "JPEG", (W - w) / 2, (H - h) / 2, w, h);

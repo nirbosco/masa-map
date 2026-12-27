@@ -20,8 +20,8 @@ function App() {
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  if (r.page === "s") return <Participant token={r.arg} />;
-  if (r.page === "me") return <Me token={r.arg} />;
+  if (r.page === "s") return <Participant key={r.arg} token={r.arg} />;
+  if (r.page === "me") return <Me key={r.arg} token={r.arg} />;
   if (r.page === "op") return <Operator adminKey={r.arg} />;
   if (r.page === "new") return <Create master={r.arg} />;
   return <Join key={r.arg} code={r.page === "j" ? r.arg : ""} />;

@@ -2,23 +2,49 @@ import React, { useEffect, useState } from "react";
 import { rpc, fn } from "./api.js";
 import { Summary, Icon, downloadPdf } from "./ui.jsx";
 
+// העמוד נפתח במזהה שיתוף. קישורים ישנים עם טוקן אישי עדיין עובדים, והכתובת מוחלפת במזהה השיתוף
+async function loadPerson(id) {
+  let shareErr = null;
+  try { const s = await rpc("masa_share", { p_share: id }); if (s) return s; } catch (e) { shareErr = e; }
+  const me = await rpc("masa_me", { p_token: id });
+  if (!me) { if (shareErr) throw shareErr; return null; }
+  rpc("masa_my_share", { p_token: id })
+    .then((sid) => { if (sid) window.history.replaceState(null, "", `#/me/${sid}`); }).catch(() => {});
+  return { name: me.name, form: me.form, summary: me.summary, has_map: me.has_map, workshop: me.workshop };
+}
+
 export default function Me({ token }) {
   const [p, setP] = useState(null);
   const [map, setMap] = useState(null);
   const [err, setErr] = useState("");
+  const [mapErr, setMapErr] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfErr, setPdfErr] = useState("");
 
-  useEffect(() => {
-    rpc("masa_me", { p_token: token }).then((me) => {
+  function loadMap() {
+    setMapErr(false);
+    fn("map_url", { token }).then(setMap).catch(() => setMapErr(true));
+  }
+  function load() {
+    setErr("");
+    loadPerson(token).then((me) => {
       if (!me) { setErr("העמוד הזה לא קיים או שנמחק."); return; }
       setP(me);
-      fn("map_url", { token }).then(setMap).catch(() => {});
-    }).catch(() => setErr("אין חיבור כרגע. נסו לרענן בעוד רגע."));
-  }, [token]);
+      if (me.has_map) loadMap();
+    }).catch(() => setErr("אין חיבור כרגע."));
+  }
+  useEffect(load, [token]);
 
-  if (err) return <div className="center"><div className="error">{err}</div></div>;
+  async function pdf() {
+    setPdfBusy(true); setPdfErr("");
+    try { await downloadPdf(map.print || map.url, `מפת-המסע-${p.name}`); }
+    catch { setPdfErr("הקובץ לא ירד. אפשר לנסות שוב, או להוריד את התמונה."); }
+    setPdfBusy(false);
+  }
+
+  if (err) return <div className="center"><div className="error" role="alert">{err} <button className="link-btn" onClick={load}>לנסות שוב</button></div></div>;
   if (!p) return <div className="center"><span className="spin" /></div>;
-  const first = p.name.split(" ")[0];
+  const first = p.name.trim().split(/\s+/)[0];
 
   return (
     <div className="shell">
@@ -30,18 +56,26 @@ export default function Me({ token }) {
       <main className="me-wrap">
         {map?.url ? (
           <>
-            <div className="map-frame"><img src={map.url} alt={`מפת המסע של ${p.name}`} /></div>
+            <div className="map-frame"><img src={map.url} alt={`מפת המסע של ${p.name}`} onError={() => { setMap(null); setMapErr(true); }} /></div>
             <div className="actions" style={{ justifyContent: "center" }}>
               <a className="btn primary" href={map.download}><Icon n="down2" />תמונה בגודל מלא</a>
-              <button className="btn" disabled={pdfBusy} onClick={async () => { setPdfBusy(true); try { await downloadPdf(map.url, `מפת-המסע-${p.name}`); } finally { setPdfBusy(false); } }}>
-                {pdfBusy ? <span className="spin" /> : <Icon n="print" />}קובץ להדפסה A3
+              <button className="btn" disabled={pdfBusy} onClick={pdf}>
+                {pdfBusy ? <span className="spin" /> : <Icon n="print" />}{pdfBusy ? "מכינים את הקובץ" : "קובץ להדפסה A3"}
               </button>
             </div>
+            {pdfErr && <div className="error" role="alert">{pdfErr}</div>}
           </>
+        ) : mapErr ? (
+          <div className="panel" style={{ textAlign: "center" }}>
+            <p className="lead" style={{ margin: "0 auto 14px" }}>המפה לא נטענה.</p>
+            <button className="btn" onClick={loadMap}>לנסות שוב</button>
+          </div>
+        ) : p.has_map && !map ? (
+          <div className="map-frame map-wait"><p>המפה נפתחת…</p></div>
         ) : (
           <div className="panel" style={{ textAlign: "center" }}><p className="lead" style={{ margin: "0 auto" }}>המפה עוד בדרך. כדאי לחזור לכאן בעוד כמה דקות.</p></div>
         )}
-        <div className="me-text section"><Summary s={p.summary} f={p.form} /></div>
+        <div className="me-text section"><Summary s={p.summary} /></div>
       </main>
       <footer className="foot"><img src="./hotam-logo.png" alt="חותם" /></footer>
     </div>

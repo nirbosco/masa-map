@@ -13,15 +13,17 @@ export default function Join({ code: initial }) {
   const [form, setForm] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [tries, setTries] = useState(0);
+  const [offline, setOffline] = useState(false);
   const saved = code.length === 4 ? store.get()[code] : null;
 
   useEffect(() => {
-    setWs(null); setErr("");
+    setWs(null); setErr(""); setOffline(false);
     if (code.length !== 4) return;
     rpc("masa_workshop_info", { p_code: code })
       .then((w) => { if (w) setWs(w); else setErr("לא מצאנו סדנה עם הקוד הזה. כדאי לבדוק אותו מול המסך."); })
-      .catch(() => setErr("אין חיבור כרגע. נסו שוב בעוד רגע."));
-  }, [code]);
+      .catch(() => { setErr("אין חיבור כרגע."); setOffline(true); });
+  }, [code, tries]);
 
   async function start(e) {
     e.preventDefault();
@@ -76,7 +78,7 @@ export default function Join({ code: initial }) {
               </div>
             </>
           )}
-          {err && <div className="error" role="alert">{err}</div>}
+          {err && <div className="error" role="alert">{err}{offline && <> <button type="button" className="link-btn" onClick={() => setTries((x) => x + 1)}>לנסות שוב</button></>}</div>}
         </div>
 
         <div className="actions">
