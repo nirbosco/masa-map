@@ -365,11 +365,11 @@ async function compose(p: any) {
 // ---------- בחירות המפה ----------
 const WORLDS: Record<string, string> = {
   mountains: "a glowing golden winding road through mountains, valleys, rivers and villages",
-  sea: "a sea voyage: a glowing dotted sailing route across a vast ocean between islands, with a small sailboat traveling the route",
-  forest: "an enchanted forest world with ancient trees, rivers, waterfalls, rope bridges and glowing paths",
-  desert: "a desert world of dunes, oases, canyons and caravan trails under a vast sky",
-  city: "a vibrant city world: streets, bridges, train tracks, rooftops and parks connected by a glowing route",
-  sky: "a sky world: floating islands above the clouds connected by a glowing air route, with a hot-air balloon traveling it",
+  sea: "a sea world: a chain of islands in a vast bright ocean, joined into one line by long stone causeways, sandbars and bridges that carry the road over the water from island to island; one small sailboat far away",
+  forest: "an enchanted forest world with ancient trees, rivers, waterfalls and rope bridges",
+  desert: "a desert world of dunes, oases and canyons under a vast sky",
+  city: "a vibrant city world: quiet streets, bridges, rooftops and parks, with one golden avenue running through all of it",
+  sky: "a sky world: floating islands above the clouds, joined into one line by golden bridges and stairways that carry the road from island to island; one hot-air balloon far away",
 };
 const STYLES: Record<string, string> = {
   storybook: "warm storybook illustration, detailed digital painting with clean ink outlines",
@@ -476,9 +476,9 @@ function mapPrompt(p: any, pts: Pt[]) {
     summit: "a high bright open place, reached by a climb, with a wide view back over the whole route",
     return: "the arrival: high, bright and warm, full of people; it visibly echoes station 1, now changed",
   };
-  const where = (q: Pt) => `${Math.round((1 - q.x) * 100)}% from the right edge, ${q.y < 0.45 ? "high" : q.y > 0.66 ? "low" : "mid-height"}`;
+  const where = (q: Pt) => `${q.x > 0.8 ? "far right" : q.x > 0.6 ? "right of center" : q.x > 0.4 ? "center" : q.x > 0.2 ? "left of center" : "far left"}, ${q.y < 0.45 ? "high" : q.y > 0.66 ? "low" : "mid-height"}`;
   const stations = mt.stations.map((s: any, i: number) =>
-    `STATION ${i + 1} (${where(pts[i])})\n  Scene: ${s.scene}${BEAT[s.beat] ? `\n  Role in the story: ${BEAT[s.beat]}` : ""}\n  Label plate, ${s.stage ? `three lines: small golden line "${s.stage}", then` : "two lines:"} big bold "${s.heading}", then smaller "${s.sub}"`).join("\n");
+    `(${i + 1}) ${where(pts[i])}\n  Scene: ${s.scene}${BEAT[s.beat] ? `\n  Role in the story: ${BEAT[s.beat]}` : ""}\n  Medallion ${i + 1} and its one plate, touching: ${s.stage ? `a tiny golden caption "${s.stage}" on top (a third of the size of the line below it), then` : ""} the chapter name "${s.heading}" in the biggest boldest letters, then small "${s.sub}"`).join("\n");
   const side = (mt.side ?? []).map((s: any) =>
     `A short dead-end footpath leaves the main route and ends at ${s.scene}, with one wooden plate, its letters as large as a chapter name: "${s.sub}". This object and this plate appear once on the map.`).join("\n");
   const gear = (mt.gear ?? []).length ? `One old parchment scroll in the bottom right corner. On it the heading "צידה לדרך" and below it, each on its own line: ${mt.gear.map((x: string) => `"${x}"`).join(", ")}` : "";
@@ -490,7 +490,7 @@ The attached picture is only a LAYOUT SKETCH. Follow it for the position of the 
 Style: ${style}. Light: ${mood}, darkening around the hardest station if there is one and brightest at the last station.
 World: ${world}. Everything belongs to this one continuous world, seen from above; the scenes are built into the landscape and share its light and scale.
 
-THE ROUTE. One single unbroken golden road, painted in perspective as part of the terrain with its own stones, dust and shadows (at sea: a wake or dotted course on the water), winds down slopes and up switchbacks. It enters at the right edge, visits the stations in numeric order 1 to ${n}, and leaves at the left edge toward the horizon. It is the most visible line on the poster. It never forks, loops or crosses itself, and no other road competes with it. No arrows or arrowheads anywhere on it. Every medallion sits on the road itself, like a milestone the road runs through, so a finger can follow the road from 1 to the last number without lifting; the road between consecutive stations is always visible, in front of the scenes. There are exactly ${n} medallions, numbered 1 to ${n}, each number once.
+THE ROUTE. One single unbroken golden road, painted in perspective as part of the terrain with its own stones, dust and shadows (between islands it crosses on causeways and bridges, still the same solid road), winds down slopes and up switchbacks. It enters at the right edge, visits the stations in numeric order 1 to ${n}, and leaves at the left edge toward the horizon. It is the most visible line on the poster. It never forks, loops or crosses itself, and no other road competes with it. No arrows, and no dotted or dashed lines anywhere on the poster. Every medallion sits on the road itself, like a milestone the road runs through, so a finger can follow the road from 1 to the last number without lifting; the road between consecutive stations is always visible, in front of the scenes, and this includes the last stretch from the hardest station up to station ${n}. There are exactly ${n} medallions, numbered 1 to ${n}, each number once, and no other numbers, percentages or measurements anywhere. Each scene, its medallion and its plate belong together; a plate never repeats, not even beside its own scene. A medallion carries only its digit. Before finishing, count them: ${n} medallions, ${n} chapter plates.
 The same small traveler appears once at each station, taking part in its scene, and nowhere in between. Keep face, hair and build recognisably the same person; younger only where the scene is about childhood, never elderly.
 
 ${stations}
@@ -510,7 +510,7 @@ Check the letters that look alike: כ/ב, ג/נ, ר/ד, ה/ח, ו/נ, ם/ס.${mt
 }
 
 // ---------- בדיקת הכיתוב ----------
-const norm = (s: string) => String(s ?? "").replace(/[֑-ׇ"'״׳.,:;!?()\-–—]/g, "").replace(/\s+/g, " ").trim();
+const norm = (s: string) => String(s ?? "").replace(/[֑-ׇ=|~*•"'״׳.,:;!?()\-–—]/g, "").replace(/\s+/g, " ").trim();
 
 function lev(a: string, b: string) {
   const m = a.length, n = b.length;
@@ -560,6 +560,10 @@ async function checkMap(bytes: Uint8Array, mt: any, model = CHECK_MODEL) {
     if (expected.some((e) => norm(e) === x.n)) { problems.push({ type: "duplicate", seen: x.t }); }
     else if (/[א-ת]/.test(x.t) || /[A-Za-z]{2,}/.test(x.t)) problems.push({ type: "extra", seen: x.t });
   }
+  // מספר תחנה שמופיע פעמיים, או אחוזים ומידות שלא ביקשנו
+  const nums = seen.map((t) => String(t).trim()).filter((t) => /^\d$/.test(t));
+  for (const v of new Set(nums)) if (nums.filter((x) => x === v).length > 1) problems.push({ type: "duplicate", seen: v });
+  for (const t of seen) if (/\d\s*%/.test(t)) problems.push({ type: "duplicate", seen: t });
   return { ok: problems.length === 0, problems, seen, at: new Date().toISOString() };
 }
 
