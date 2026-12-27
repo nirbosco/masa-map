@@ -516,6 +516,8 @@ function Field({ id, value, onChange, max, className = "", label }) {
 
 function Review({ p, update }) {
   const mt = p.map_text;
+  // תמונות העולמות נטענות כבר כאן, כדי שמסך הבחירה לא ייפתח אפור
+  useEffect(() => { WORLDS.forEach((w) => { new Image().src = w.img; }); }, []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const set = (next) => update({ map_text: next });

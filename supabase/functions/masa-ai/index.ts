@@ -477,7 +477,7 @@ function mapPrompt(p: any, pts: Pt[]) {
   const stations = mt.stations.map((s: any, i: number) =>
     `STATION ${i + 1} (${where(pts[i])})\n  Scene: ${s.scene}${BEAT[s.beat] ? `\n  Role in the story: ${BEAT[s.beat]}` : ""}\n  Label plate, ${s.stage ? `three lines: small golden line "${s.stage}", then` : "two lines:"} big bold "${s.heading}", then smaller "${s.sub}"`).join("\n");
   const side = (mt.side ?? []).map((s: any) =>
-    `A short dead-end footpath leaves the main route and ends at ${s.scene}, with one small wooden plate: "${s.sub}". This object and this plate appear once on the map.`).join("\n");
+    `A short dead-end footpath leaves the main route and ends at ${s.scene}, with one wooden plate, its letters as large as a chapter name: "${s.sub}". This object and this plate appear once on the map.`).join("\n");
   const gear = (mt.gear ?? []).length ? `One old parchment scroll in the bottom right corner. On it the heading "צידה לדרך" and below it, each on its own line: ${mt.gear.map((x: string) => `"${x}"`).join(", ")}` : "";
 
   return `Paint a breathtaking illustrated adventure map, a landscape poster to be printed large and hung on a wall. It tells one person's true story from right to left, and a viewer across the room should feel its arc: home, a crossing, a descent, a climb, a return.
@@ -487,7 +487,7 @@ The attached picture is only a LAYOUT SKETCH. Follow it for the position of the 
 Style: ${style}. Light: ${mood}, darkening around the hardest station if there is one and brightest at the last station.
 World: ${world}. Everything belongs to this one continuous world, seen from above; the scenes are built into the landscape and share its light and scale.
 
-THE ROUTE. One single unbroken golden road, painted in perspective as part of the terrain with its own stones, dust and shadows (at sea: a wake or dotted course on the water), winds down slopes and up switchbacks. It enters at the right edge, visits the stations in numeric order 1 to ${n}, and leaves at the left edge toward the horizon. It is the most visible line on the poster. It never forks, loops or crosses itself, and no other road competes with it. Every medallion sits on the road itself, like a milestone the road runs through, so a finger can follow the road from 1 to the last number without lifting; the road between consecutive stations is always visible, in front of the scenes. There are exactly ${n} medallions, numbered 1 to ${n}, each number once.
+THE ROUTE. One single unbroken golden road, painted in perspective as part of the terrain with its own stones, dust and shadows (at sea: a wake or dotted course on the water), winds down slopes and up switchbacks. It enters at the right edge, visits the stations in numeric order 1 to ${n}, and leaves at the left edge toward the horizon. It is the most visible line on the poster. It never forks, loops or crosses itself, and no other road competes with it. No arrows or arrowheads anywhere on it. Every medallion sits on the road itself, like a milestone the road runs through, so a finger can follow the road from 1 to the last number without lifting; the road between consecutive stations is always visible, in front of the scenes. There are exactly ${n} medallions, numbered 1 to ${n}, each number once.
 The same small traveler appears once at each station, taking part in its scene, and nowhere in between. Keep face, hair and build recognisably the same person; younger only where the scene is about childhood, never elderly.
 
 ${stations}
