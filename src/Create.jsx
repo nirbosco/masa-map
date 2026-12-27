@@ -64,7 +64,7 @@ function WorkshopRow({ w, master, onSaved }) {
     try {
       await rpc("masa_edit_workshop", { p_master: master, p_code: w.code, p_patch: { name: name.trim(), allow_chat: chat, is_open: open } });
       await onSaved(); setEdit(false);
-    } catch { setErr("השמירה לא הצליחה. נסו שוב."); }
+    } catch { setErr("השמירה לא הצליחה. אפשר לנסות שוב."); }
     setBusy(false);
   }
   function copy() {

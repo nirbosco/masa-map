@@ -114,7 +114,7 @@ function companionPrompt(name: string, form: string) {
 4. בהודעה נפרדת: "איזו תחנה הייתה הכי קשה? אפשר גם לדלג."
 5. עוברים על כל התחנות לפי הסדר, ושואלים לפחות שאלה אחת על כל אחת. בתחנת הסף ובתחנה הקשה אפשר שתיים. שאלות לבחירה: "ספ${G("רי", "ר")} לי רגע אחד משם.", "מה לקחת משם שנשאר איתך?", "מי היה שם בשבילך?", "מה גרם לך לעבור הלאה?". בסף: "מה השארת מאחור?". בתחנה הקשה: "מה עזר לך לעבור את זה?".
 6. ארבע שאלות קצרות, כל אחת בהודעה משלה: מה הלך לצד הדרך (תחביב או עיסוק), אילו תארים והכשרות יש, מה החזיק לאורך כל הדרך, ולאן ממשיכים מכאן.
-7. סיכום לאישור: רשימה ממוספרת בטקסט רגיל בלי כוכביות, בכל שורה שם התחנה ותקופה בלבד, ומתחתיה: "אלה התחנות שלך? אפשר להוסיף, להוריד או לתקן." אחרי אישור כתוב משפט סיום קצר ובסופו READY_FOR_MAP. ביקשו תיקון קטן יחד עם האישור: אשר את התיקון וסיים. READY_FOR_MAP נכתב רק אחרי שהרשימה אושרה.
+7. סיכום לאישור: רשימה ממוספרת בטקסט רגיל בלי כוכביות, בכל שורה שם התחנה ותקופה בלבד, ומתחתיה: "אלה התחנות שלך? אפשר להוסיף, להוריד או לתקן." אחרי אישור כתוב בדיוק: "מעולה. עכשיו לוחצים למטה על לסדר את המסע." ובסופו READY_FOR_MAP. המפה עוד לא מצוירת בשלב הזה, אז לא אומרים שהיא מוכנה. ביקשו תיקון קטן יחד עם האישור: אשר את התיקון וסיים. READY_FOR_MAP נכתב רק אחרי שהרשימה אושרה.
 
 קצב: כל השיחה עד 18 הודעות שלך. אחרי 16 עבור לסיכום, גם אם חסרים פרטים. אם ${G("היא מבקשת", "הוא מבקש")} לסיים קודם ויש 3 תחנות, שאל עוד שאלה אחת על התחנה האחרונה ועבור לסיכום.
 
@@ -196,7 +196,7 @@ function composePrompt(p: any, fix = "") {
 - sub: מה זה היה בפועל, 2 עד 4 מילים, עד 26 תווים כולל רווחים. השם שניתן לתחנה בחומר, מקוצר אם צריך ובעברית תקינה ("קצין חינוך בצבא"), בלי שנים. לא מייפים אותו.
 - scene: באנגלית, משפט אחד עד 30 מילים. הרגע שקרה שם, ובו פרט מוחשי אחד או שניים מהסיפור, עם אדם קטן שנראה מרחוק ועושה משהו כשזה מתאים. הסצנות מתקדמות: אותו אדם הולך וגדל לאורך הדרך. בתהום הנוף והאור נושאים את הקושי שתואר. בחזרה מופיע פרט אחד מהתחנה הראשונה, במקום חדש. גן ילדים, גן וגננת הם kindergarten ו-kindergarten teacher, ואף פעם לא garden. בלי טקסט, שלטים, דגלים או סמלים לאומיים, דתיים וצבאיים.
 - side: עד 2 שבילים צדדיים, רק תחביב או עיסוק ${G("שלה", "שלו")} שהוזכר ככזה. לא אירוע ולא משהו שעשה אדם אחר. sub עד 3 מילים ועד 18 תווים. scene באנגלית: חפץ אחד.
-- gear: עד 3 תארים והכשרות, רק כאלה שהוזכרו במפורש ובלי לייפות, כל אחד עד 34 תווים, בעברית בלבד.
+- gear: עד 3 תארים והכשרות (לא תפקידים ולא תחביבים), רק כאלה שהוזכרו במפורש ובלי לייפות, כל אחד עד 34 תווים, בעברית בלבד.
 - horizon: באנגלית, מה נראה באופק אחרי התחנה האחרונה, לפי מה שנאמר על ההמשך. אם לא נאמר דבר: an open bright horizon.
 - anchor_object: באנגלית, חפץ קטן אחד מהסיפור שמייצג את החוט ואפשר להחזיק ביד. לא חפץ שכבר נבחר כשביל צדדי.
 - בלי מירכאות, סוגריים, גרשיים וראשי תיבות באותיות לטיניות. כתיב מלא תקני.
@@ -287,6 +287,9 @@ function tidy(r: any, p: any) {
     const has = (x: any) => (x ?? []).filter((v: any) => String(v ?? "").trim()).length;
     mt.side = mt.side.slice(0, has(p.extras?.side));
     mt.gear = mt.gear.slice(0, has(p.extras?.gear));
+  } else {
+    // בשיחה: רק תארים והכשרות. תפקידים ותחביבים לא נכנסים לצידה לדרך
+    mt.gear = mt.gear.filter((x: string) => /תואר|תעוד|קורס|הסמכ|מוסמ|הכשר|דוקטור|^לימודי|רישיון|השתלמ/.test(x));
   }
   const sm = r.summary ?? {};
   if (build && !String(p.extras?.anchor ?? "").trim()) sm.anchor = "";
@@ -500,10 +503,10 @@ People are small and distant, with varied, natural Israeli and Mediterranean loo
 
 LETTERING, all in Hebrew, right to left, in one bold clean legible typeface. Every label is on a light clean plate with strong contrast, beside its own medallion. All station plates share one design: the top line is a small, thin, golden-brown caption; the MIDDLE line is the chapter name, by far the largest and boldest on the plate; the bottom line is small and dark. Side-path plates are one line, large enough to read easily. Copy each one exactly, letter by letter:
 Title, large, on a banner at the top center: "${mt.title}"
-The ${n} station labels given above.
+The ${n} station labels given above.${(mt.side ?? []).length ? ` The ${mt.side.length} side-path labels given above.` : ""}
 ${gear}
 These Hebrew words and the medallion numbers are the only writing on the poster, each appearing once. No English anywhere, no caption in the frame, no compass rose. Books, boards, papers, buildings, bridges and ornaments have blank surfaces. The frame is decorated with plants and patterns only.
-Check the letters that look alike: כ/ב, ג/נ, ר/ד, ה/ח, ו/נ, ם/ס.${mt.stations.some((s: any) => s.stage === "תהום") ? ` The word תהום has four letters: ת, ה, ו (one short vertical stroke, not נ), ם.` : ""}`;
+Check the letters that look alike: כ/ב, ג/נ, ר/ד, ה/ח, ו/נ, ם/ס.${mt.stations.some((s: any) => s.stage === "תהום") ? ` The word תהום has four letters: ת, ה, ו (one short vertical stroke, not נ), ם.` : ""}${mt.stations.some((s: any) => s.stage === "מנטור") ? ` The word מנטור has five letters: מ, נ, ט (open at the top, not ס), ו, ר.` : ""}${(mt.side ?? []).length ? ` The side-path plates read exactly: ${mt.side.map((x: any) => `"${x.sub}"`).join(", ")}.` : ""}`;
 }
 
 // ---------- בדיקת הכיתוב ----------
@@ -540,7 +543,11 @@ async function checkMap(bytes: Uint8Array, mt: any, model = CHECK_MODEL) {
   const pending: string[] = [];
   for (const e of expected) {
     const hit = pool.find((x) => !x.used && x.n === norm(e));
-    if (hit) hit.used = true; else pending.push(e);
+    if (hit) { hit.used = true; continue; }
+    // תווית שנשברה לשתי שורות בציור היא תקינה
+    const two = pool.findIndex((x, i) => !x.used && pool[i + 1] && !pool[i + 1].used && `${x.n} ${pool[i + 1].n}` === norm(e));
+    if (two >= 0) { pool[two].used = pool[two + 1].used = true; continue; }
+    pending.push(e);
   }
   for (const e of pending) {
     let best: any = null, bd = 1e9;

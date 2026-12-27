@@ -489,7 +489,7 @@ function Chat({ p, token, update, local, compose, composeErr, toReview }) {
         {composeErr && <div className="error" role="alert">{composeErr}</div>}
         {canFinish && toReview && <p className="hint">אם מסדרים מחדש, הכיתוב על המפה ייכתב מחדש.</p>}
         {canFinish && (
-          <button className={`btn ${ready ? "primary" : ""}`} onClick={compose} disabled={busy}>{toReview ? "לסדר מחדש" : "יש מספיק, לסדר את המסע"}</button>
+          <button className={`btn ${ready ? "primary" : ""}`} onClick={compose} disabled={busy}>{toReview ? "לסדר מחדש" : ready ? "לסדר את המסע" : "יש מספיק, לסדר את המסע"}</button>
         )}
         <form className="composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <textarea className="textarea" value={msg} onChange={(e) => setMsg(e.target.value)} rows={1} maxLength={2000}

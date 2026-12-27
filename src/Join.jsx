@@ -34,7 +34,7 @@ export default function Join({ code: initial }) {
       store.set(code, r.token);
       location.hash = `/s/${r.token}`;
     } catch (e2) {
-      setErr(String(e2.message).includes("closed") ? "הסדנה הזאת כבר סגורה להצטרפות." : "משהו נתקע. נסו שוב.");
+      setErr(String(e2.message).includes("closed") ? "הסדנה הזאת כבר סגורה להצטרפות." : "משהו נתקע. אפשר לנסות שוב.");
       setBusy(false);
     }
   }
