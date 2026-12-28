@@ -366,7 +366,7 @@ async function compose(p: any) {
 const WORLDS: Record<string, string> = {
   mountains: "a glowing golden winding road through mountains, valleys, rivers and villages",
   sea: "a sea world: a chain of islands in a vast bright ocean, joined into one line by long stone causeways, sandbars and bridges that carry the road over the water from island to island; one small sailboat far away",
-  forest: "an enchanted forest world with ancient trees, rivers, waterfalls and rope bridges",
+  forest: "an enchanted forest world with ancient trees, clearings, rivers and waterfalls",
   desert: "a desert world of dunes, oases and canyons under a vast sky",
   city: "a vibrant city world: quiet streets, bridges, rooftops and parks, with one golden avenue running through all of it",
   sky: "a sky world: floating islands above the clouds, joined into one line by golden bridges and stairways that carry the road from island to island; one hot-air balloon far away",
@@ -445,7 +445,7 @@ async function guidePng(pts: Pt[]): Promise<Uint8Array> {
   }
   pts.forEach((q, i) => {
     const cx = q.x * W, cy = q.y * H;
-    dot(cx, cy, 30, [40, 40, 40]); dot(cx, cy, 26, [255, 255, 255]);
+    dot(cx, cy, 25, [40, 40, 40]); dot(cx, cy, 23, [255, 255, 255]);
     DIGITS[String(i + 1)].forEach((row, r) => [...row].forEach((v, c) => { if (v === "1") for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) { const o = (((cy - 17 + r * 5 + a) | 0) * W + ((cx - 12 + c * 5 + b) | 0)) * 3; px[o] = px[o + 1] = px[o + 2] = 20; } }));
   });
   const raw = new Uint8Array(H * (W * 3 + 1));
@@ -478,19 +478,19 @@ function mapPrompt(p: any, pts: Pt[]) {
   };
   const where = (q: Pt) => `${q.x > 0.8 ? "far right" : q.x > 0.6 ? "right of center" : q.x > 0.4 ? "center" : q.x > 0.2 ? "left of center" : "far left"}, ${q.y < 0.45 ? "high" : q.y > 0.66 ? "low" : "mid-height"}`;
   const stations = mt.stations.map((s: any, i: number) =>
-    `(${i + 1}) ${where(pts[i])}\n  Scene: ${s.scene}${BEAT[s.beat] ? `\n  Role in the story: ${BEAT[s.beat]}` : ""}\n  Medallion ${i + 1} and its one plate, touching: ${s.stage ? `a tiny golden caption "${s.stage}" on top (a third of the size of the line below it), then` : ""} the chapter name "${s.heading}" in the biggest boldest letters, then small "${s.sub}"`).join("\n");
+    `(${i + 1}) ${where(pts[i])}\n  Scene: ${s.scene}${BEAT[s.beat] ? `\n  Role in the story: ${BEAT[s.beat]}` : ""}\n  Medallion ${i + 1} and its one plate, touching: ${s.stage ? `a caption "${s.stage}" on top, once (a little over half the size of the line below it, crisp dark letters), then` : ""} the chapter name "${s.heading}" in the biggest boldest letters, then small "${s.sub}"`).join("\n");
   const side = (mt.side ?? []).map((s: any) =>
-    `A short dead-end footpath leaves the main route and ends at ${s.scene}, with one wooden plate, its letters as large as a chapter name: "${s.sub}". This object and this plate appear once on the map.`).join("\n");
+    `A small separate spot away from the golden ribbon, not connected to it by any road: ${s.scene}, with one wooden plate, its letters as large as a chapter name: "${s.sub}". This object and this plate appear once on the map.`).join("\n");
   const gear = (mt.gear ?? []).length ? `One old parchment scroll in the bottom right corner. On it the heading "צידה לדרך" and below it, each on its own line: ${mt.gear.map((x: string) => `"${x}"`).join(", ")}` : "";
 
-  return `Paint a breathtaking illustrated adventure map, a landscape poster to be printed large and hung on a wall. It tells one person's true story from right to left, and a viewer across the room should feel its arc: home, a crossing, a descent, a climb, a return.
+  return `Paint a breathtaking illustrated adventure map in landscape format. The image is the flat artwork itself, filling the whole canvas edge to edge: never a photo or mockup of a poster, no wall behind it, no clips, pins, hanging hardware, paper edges or drop shadow around it. It tells one person's true story from right to left, and a viewer across the room should feel its arc: home, a crossing, a descent, a climb, a return.
 
-The attached picture is only a LAYOUT SKETCH. Follow it for the position of the numbered stations and the order of the single route between them. It is not a style: the line in the sketch becomes a real road in the painted land, never a flat glowing line drawn over the picture.
+The attached picture is only a LAYOUT SKETCH. Follow it exactly for the position of the numbered stations and for the line that joins them: 1 to 2, 2 to 3, and so on. Its colours and flat look are not the style.
 
 Style: ${style}. Light: ${mood}, darkening around the hardest station if there is one and brightest at the last station.
 World: ${world}. Everything belongs to this one continuous world, seen from above; the scenes are built into the landscape and share its light and scale.
 
-THE ROUTE. One single unbroken golden road, painted in perspective as part of the terrain with its own stones, dust and shadows (between islands it crosses on causeways and bridges, still the same solid road), winds down slopes and up switchbacks. It enters at the right edge, visits the stations in numeric order 1 to ${n}, and leaves at the left edge toward the horizon. It is the most visible line on the poster. It never forks, loops or crosses itself, and no other road competes with it. Every station has exactly one road in and one road out, and the road out leads straight to the next number: no station sits on a spur, a side branch or a cut-off island, the dark low station included. No arrows, and no dotted or dashed lines anywhere on the poster. Every medallion sits on the road itself, like a milestone the road runs through, so a finger can follow the road from 1 to the last number without lifting; the road between consecutive stations is always visible, in front of the scenes, and this includes the last stretch from the hardest station up to station ${n}. There are exactly ${n} medallions, numbered 1 to ${n}, each number once, and no other numbers, percentages or measurements anywhere. Each scene, its medallion and its plate belong together; a plate never repeats, not even beside its own scene. A medallion carries only its digit. Before finishing, count them: ${n} medallions, ${n} chapter plates.
+THE ROUTE is the most important thing on the map. It is one continuous broad ribbon of golden road, the same width and the same warm gold from end to end, with a thin darker edge, laid clearly over the landscape so it is never hidden: not by scenes, plates, clouds, fog, hills or trees. The numbered medallions are threaded on it like beads on a string: the ribbon enters each medallion on one side and leaves it on the other. A medallion is a small coin, no wider than twice the ribbon, holding only its digit. The scenes are painted straight into the open landscape beside their coin, with no outline around them. It enters at the right edge and connects exactly these pairs, in this order and no others: ${Array.from({ length: n - 1 }, (_, i) => `${i + 1} to ${i + 2}`).join(", ")}; after ${n} it leaves at the left edge. Where there is a gorge, water or open sky between two stations, the ribbon itself crosses it as a bridge in the same gold. It keeps its full gold through the dark station too. It never skips a number, forks, loops or crosses itself: station 1 joins only station 2, and the hardest station joins only the numbers just before and just after it. There are no other roads, bridges, stairways or paths between stations, and no arrows, dotted or dashed lines. There are exactly ${n} medallions, numbered 1 to ${n}, each number once, and no other numbers, percentages or measurements anywhere. Each scene, its medallion and its plate belong together; a plate never repeats, not even beside its own scene. A medallion carries only its digit. Before finishing, trace the ribbon with a finger from 1 to ${n} without lifting and without missing a number, and count: ${n} medallions, ${n} chapter plates.
 The same small traveler appears once at each station, taking part in its scene, and nowhere in between. Keep face, hair and build recognisably the same person; younger only where the scene is about childhood, never elderly.
 
 ${stations}
@@ -501,7 +501,7 @@ ${mt.anchor_object ? `A small ${mt.anchor_object} is with the traveler at statio
 ${p.notes ? `A personal detail the owner asked for, worked naturally into one scene, once: ${p.notes}.` : ""}
 People are small and distant, with varied, natural Israeli and Mediterranean looks and everyday modern clothes, bare-headed or in weather hats only; no close-up faces. No flags, no national, religious or military symbols, no logos, no gravestones.
 
-LETTERING, all in Hebrew, right to left, in one bold clean legible typeface. Every label is on a light clean plate with strong contrast, beside its own medallion. All station plates share one design: the top line is a small, thin, golden-brown caption; the MIDDLE line is the chapter name, by far the largest and boldest on the plate; the bottom line is small and dark. Side-path plates are one line, large enough to read easily. Copy each one exactly, letter by letter:
+LETTERING, all in Hebrew, right to left, in one bold clean legible typeface. Every label is on a light clean plate with strong contrast, beside its own medallion. All station plates share one design: the top line is a smaller regular-weight dark brown caption, still large enough that every letter is sharp; the MIDDLE line is the chapter name, by far the largest and boldest on the plate; the bottom line is small and dark. Side-path plates are one line, large enough to read easily. Copy each one exactly, letter by letter:
 Title, large, on a banner at the top center: "${mt.title}"
 The ${n} station labels given above.${(mt.side ?? []).length ? ` The ${mt.side.length} side-path labels given above.` : ""}
 ${gear}
@@ -567,6 +567,24 @@ async function checkMap(bytes: Uint8Array, mt: any, model = CHECK_MODEL) {
   return { ok: problems.length === 0, problems, seen, at: new Date().toISOString() };
 }
 
+// הדרך הזהובה חייבת לחבר כל תחנה לבאה אחריה. המודל מתאר מה הוא רואה, והקוד מחליט.
+async function checkRoute(bytes: Uint8Array, n: number, model = CHECK_MODEL) {
+  const prompt = `This illustrated map has numbered coins 1 to ${n} and a broad golden road. Trace only the painted golden road, not what the numbers suggest. Be sceptical: the artist often forgot a stretch or sent the road to the wrong coin.
+For every coin, look at each end of the golden road that touches it (or its plate) and follow that stretch to the next coin it reaches, or to "edge" (leaves the picture or fades into the distance) or "nothing" (it stops). A small overlap by a plate, a bridge or a bit of cloud does not break the road.
+Reply with JSON only: {"coins":[{"coin":1,"stretches":["where the stretch goes, in a few words"],"reaches":["2","edge"]}]}`;
+  const d = await gen(model, {
+    contents: [{ parts: [await imagePart(bytes), { text: prompt }] }],
+    generationConfig: { responseMimeType: "application/json", temperature: 0, mediaResolution: "MEDIA_RESOLUTION_HIGH" },
+  });
+  const r0 = parseJson(textOf(d));
+  const coins: any[] = Array.isArray(r0) ? r0 : r0.coins ?? [];
+  const link = new Set<string>();
+  for (const c of coins) for (const t of c.reaches ?? []) if (/^\d$/.test(String(t))) link.add([Number(c.coin), Number(t)].sort().join("-"));
+  const problems: any[] = [];
+  for (let i = 1; i < n; i++) if (!link.has(`${i}-${i + 1}`)) problems.push({ type: "route", expected: `הדרך נקטעת בין תחנה ${i} לתחנה ${i + 1}` });
+  return { problems, links: [...link].sort() };
+}
+
 // ---------- תור היצירה ----------
 const selfUrl = `${URL_}/functions/v1/masa-ai`;
 function kick(action = "work", id?: string) {
@@ -624,13 +642,19 @@ async function stageCheck(id: string) {
   const { data: p } = await db.from("masa_participants").select("*").eq("id", id).single();
   if (!p?.map_path) return;
   const path = p.map_path;
-  const res: any = await checkMap(await loadBytes(path), p.map_text);
+  const bytes = await loadBytes(path);
+  const [res, route]: any[] = await Promise.all([
+    checkMap(bytes, p.map_text),
+    checkRoute(bytes, p.map_text.stations.length).catch(() => ({ problems: [], links: null })),
+  ]);
+  res.links = route.links;
   // אות פה ושם זה בסדר. מסמנים רק תווית חסרה, כפולה או ג'יבריש (רחוק מאוד מהמקור).
   const far = res.problems.filter((x: any) => x.type === "wrong" && lev(norm(x.seen), norm(x.expected)) > Math.max(2, norm(x.expected).length * 0.34));
   const gross = res.problems.filter((x: any) => x.type === "missing" || x.type === "duplicate").concat(far);
   // שם של שלב או כותרת ראשית עם אות שגויה: תמיד שווה מבט
   const key = new Set([p.map_text.title, ...p.map_text.stations.map((s: any) => s.stage)].filter(Boolean).map(norm));
   for (const x of res.problems) if (x.type === "wrong" && key.has(norm(x.expected)) && !gross.includes(x)) gross.push(x);
+  gross.unshift(...route.problems);
   res.flag = gross.length > 0;
   res.gross = gross;
   const { data: now } = await db.from("masa_participants").select("map_path").eq("id", id).single();
@@ -764,6 +788,7 @@ Deno.serve(async (req) => {
       const { data: m } = await db.from("masa_config").select("v").eq("k", "master").single();
       if (body.master !== m?.v) return json({ error: "forbidden" }, 403);
       const { data: p } = await db.from("masa_participants").select("*").eq("token", body.token).single();
+      if (body.back) return json(await checkRoute(await loadBytes(p.map_versions.at(-body.back).path), p.map_text.stations.length, body.model ?? CHECK_MODEL));
       return json(await checkMap(await loadBytes(p.map_path), p.map_text, body.model ?? CHECK_MODEL));
     }
 
