@@ -110,6 +110,7 @@ export default function Operator({ adminKey }) {
   const ready = people.filter(PRINTABLE);
   const shownReady = shown.filter(PRINTABLE);
   const chosen = ready.filter((p) => picked.has(p.id));
+  const marked = people.filter((p) => picked.has(p.id));
   const allShown = shownReady.length > 0 && shownReady.every((p) => picked.has(p.id));
   const pick = (ids, on) => setPicked((prev) => { const n = new Set(prev); ids.forEach((id) => (on ? n.add(id) : n.delete(id))); return n; });
   async function download(list) {
@@ -153,9 +154,16 @@ export default function Operator({ adminKey }) {
     if (!sure && !confirm(`לצייר מחדש את המפה של ${p.name}? המפה הנוכחית תוחלף.`)) return;
     act(p.id, async () => { await fn("admin_regenerate", { admin: adminKey, id: p.id }); ask(p.id, false); setOpen(null); });
   }
-  function del(p) {
-    if (!confirm(`למחוק את ${p.name} מהסדנה? אי אפשר לשחזר.`)) return;
-    act(p.id, async () => { await rpc("masa_admin_delete", { p_admin: adminKey, p_id: p.id }); setOpen(null); });
+  function del(list) {
+    const names = list.map((p) => p.name);
+    const maps = list.filter((p) => p.has_map).length;
+    const what = maps ? (list.length === 1 ? "הסיפור והמפה יימחקו" : "הסיפורים והמפות יימחקו") : (list.length === 1 ? "מה שנכתב יימחק" : "כל מה שנכתב יימחק");
+    const q = list.length === 1 ? `למחוק את ${names[0]} מהסדנה?` : `למחוק ${list.length} משתתפים מהסדנה?\n\n${names.join("\n")}`;
+    if (!confirm(`${q}\n\n${what}, ואי אפשר לשחזר.`)) return;
+    act("del", async () => {
+      await fn("admin_delete", { admin: adminKey, ids: list.map((p) => p.id) });
+      pick(list.map((p) => p.id), false); setOpen(null);
+    });
   }
   const toggleOpen = () => act("ws", () => rpc("masa_admin_workshop", { p_admin: adminKey, p_patch: { is_open: !data.workshop.is_open } }));
 
@@ -235,10 +243,8 @@ export default function Operator({ adminKey }) {
                   const why = p.check_result?.flag ? reasons(p) : [];
                   const time = s.key === "write" ? writingTime(p) : "";
                   return (
-                    <article className={`pcard ${picked.has(p.id) && PRINTABLE(p) ? "picked" : ""}`} key={p.id}>
-                      {PRINTABLE(p) && (
-                        <label className="pick"><input type="checkbox" checked={picked.has(p.id)} onChange={(e) => pick([p.id], e.target.checked)} aria-label={`לסמן את המפה של ${p.name}`} /></label>
-                      )}
+                    <article className={`pcard ${picked.has(p.id) ? "picked" : ""}`} key={p.id}>
+                      <label className="pick"><input type="checkbox" checked={picked.has(p.id)} onChange={(e) => pick([p.id], e.target.checked)} aria-label={`לסמן את ${p.name}`} /></label>
                       {p.has_map && (
                         <button className="thumb" disabled={!u} onClick={() => setOpen(p.id)} aria-label={`לפתוח את המפה של ${p.name}`}>
                           {u ? <img src={u.thumb || u.view} alt="" loading="lazy" onError={imageFailed} /> : <span>טוענים…</span>}
@@ -266,6 +272,14 @@ export default function Operator({ adminKey }) {
               </div>
             ))}
           </>
+        )}
+        {marked.length > 0 && !batch?.running && (
+          <div className="batch sel" role="status">
+            <span>{marked.length === 1 ? `סימנת את ${marked[0].name}` : `סימנת ${marked.length} משתתפים`}</span>
+            <span className="grow" />
+            <button className="link-btn" onClick={() => setPicked(new Set())}>לבטל את הסימון</button>
+            <button className="btn small danger" disabled={!!busy} onClick={() => del(marked)}>{busy === "del" ? <span className="spin" /> : <Icon n="trash" size={18} />}{marked.length === 1 ? "למחוק מהסדנה" : `למחוק מהסדנה (${marked.length})`}</button>
+          </div>
         )}
       </main>
 
@@ -302,7 +316,7 @@ export default function Operator({ adminKey }) {
             </div>
             <div className="btns" style={{ display: "grid", gap: 8, marginTop: "auto" }}>
               <button className="btn small" disabled={!!busy} onClick={() => regen(cur)}><Icon n="redo" size={18} />לצייר מחדש</button>
-              <button className="btn small danger" disabled={!!busy} onClick={() => del(cur)}><Icon n="trash" size={18} />למחוק משתתף</button>
+              <button className="btn small danger" disabled={!!busy} onClick={() => del([cur])}><Icon n="trash" size={18} />למחוק משתתף</button>
             </div>
           </aside>
         </div>

@@ -607,6 +607,9 @@ async function saveVersion(p: any, bytes: Uint8Array, kind: string) {
   const path = `${p.workshop_id}/${p.id}/${Date.now()}-${kind}.${bytes[0] === 0xff ? "jpg" : "png"}`;
   const { error } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: bytes[0] === 0xff ? "image/jpeg" : "image/png", upsert: false });
   if (error) throw error;
+  // נמחקה בזמן שהמפה צוירה: לא משאירים קובץ יתום
+  const { data: alive, error: gone } = await db.from("masa_participants").select("id").eq("id", p.id).maybeSingle();
+  if (!gone && !alive) { await db.storage.from(BUCKET).remove([path]); throw new Error("participant deleted"); }
   const versions = [...(p.map_versions ?? []), { path, kind, at: new Date().toISOString() }];
   return { path, versions };
 }
@@ -756,6 +759,24 @@ async function fixActions(action: string, p: any, body: any) {
   return null;
 }
 
+// מחיקת משתתפים: קודם כל קובצי המפות ואז השורה, כדי שכישלון ישאיר אפשרות לנסות שוב
+async function deletePeople(workshop: string, ids: string[]) {
+  const { data: ps, error } = await db.from("masa_participants").select("id").eq("workshop_id", workshop).in("id", ids);
+  if (error) throw error;
+  await Promise.all((ps ?? []).map(async (x: any) => {
+    const dir = `${workshop}/${x.id}`;
+    const { data: files, error: e1 } = await db.storage.from(BUCKET).list(dir, { limit: 1000 });
+    if (e1) throw e1;
+    if (files?.length) {
+      const { error: e2 } = await db.storage.from(BUCKET).remove(files.map((f: any) => `${dir}/${f.name}`));
+      if (e2) throw e2;
+    }
+    const { error: e3 } = await db.from("masa_participants").delete().eq("id", x.id).eq("workshop_id", workshop);
+    if (e3) throw e3;
+  }));
+  return (ps ?? []).length;
+}
+
 // ---------- ניתוב ----------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -809,6 +830,11 @@ Deno.serve(async (req) => {
         }));
         kick();
         return json(out);
+      }
+      if (action === "admin_delete") {
+        const ids = Array.isArray(body.ids) ? body.ids.map(String).slice(0, 200) : [];
+        if (!ids.length) return json({ error: "no ids" }, 400);
+        return json({ ok: true, deleted: await deletePeople(w.id, ids) });
       }
       if (!p) return json({ error: "not found" }, 404);
       const fx = await fixActions(action.replace("admin_", ""), p, body);
