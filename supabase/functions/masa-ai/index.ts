@@ -706,8 +706,8 @@ async function work() {
 }
 
 // גרסה קלה לטלפון ולעמדה. המקור שוקל כ-11MB ונשמר להדפסה ולהורדה
-async function preview(path: string, width: number) {
-  const { data } = await db.storage.from(BUCKET).createSignedUrl(path, 60 * 60 * 24 * 7, { transform: { width, quality: 78, resize: "contain" } });
+async function preview(path: string, width: number, quality = 78) {
+  const { data } = await db.storage.from(BUCKET).createSignedUrl(path, 60 * 60 * 24 * 7, { transform: { width, quality, resize: "contain" } });
   return data?.signedUrl ?? await signed(path);
 }
 async function signed(path: string, download?: string) {
@@ -803,8 +803,9 @@ Deno.serve(async (req) => {
         const { data: ps } = await db.from("masa_participants").select("id,name,map_path").eq("workshop_id", w.id).not("map_path", "is", null);
         const out: Record<string, unknown> = {};
         await Promise.all((ps ?? []).map(async (x: any) => {
-          const [print, view, thumb, download] = await Promise.all([signed(x.map_path), preview(x.map_path, 2000), preview(x.map_path, 640), signed(x.map_path, `מפת-המסע-${x.name}.jpg`)]);
-          out[x.id] = { path: x.map_path, print, view, thumb, download };
+          // a5: 2480 פיקסלים הם 300 נקודות לאינץ' ברוחב A5
+          const [print, a5, view, thumb, download] = await Promise.all([signed(x.map_path), preview(x.map_path, 2480, 90), preview(x.map_path, 2000), preview(x.map_path, 640), signed(x.map_path, `מפת-המסע-${x.name}.jpg`)]);
+          out[x.id] = { path: x.map_path, print, a5, view, thumb, download };
         }));
         kick();
         return json(out);

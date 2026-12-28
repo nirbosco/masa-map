@@ -18,7 +18,7 @@ export default function Me({ token }) {
   const [map, setMap] = useState(null);
   const [err, setErr] = useState("");
   const [mapErr, setMapErr] = useState(false);
-  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState("");
   const [pdfErr, setPdfErr] = useState("");
 
   function loadMap() {
@@ -35,11 +35,11 @@ export default function Me({ token }) {
   }
   useEffect(load, [token]);
 
-  async function pdf() {
-    setPdfBusy(true); setPdfErr("");
-    try { await downloadPdf(map.print || map.url, `מפת-המסע-${p.name}`); }
+  async function pdf(size) {
+    setPdfBusy(size); setPdfErr("");
+    try { if ((await downloadPdf([{ url: map.print || map.url }], size, `מפת-המסע-${p.name}-${size}`)).length) throw 0; }
     catch { setPdfErr("הקובץ לא ירד. אפשר לנסות שוב, או להוריד את התמונה."); }
-    setPdfBusy(false);
+    setPdfBusy("");
   }
 
   if (err) return <div className="center"><div className="error" role="alert">{err} <button className="link-btn" onClick={load}>לנסות שוב</button></div></div>;
@@ -59,9 +59,11 @@ export default function Me({ token }) {
             <div className="map-frame"><img src={map.url} alt={`מפת המסע של ${p.name}`} onError={() => { setMap(null); setMapErr(true); }} /></div>
             <div className="actions" style={{ justifyContent: "center" }}>
               <a className="btn primary" href={map.download}><Icon n="down2" />תמונה בגודל מלא</a>
-              <button className="btn" disabled={pdfBusy} onClick={pdf}>
-                {pdfBusy ? <span className="spin" /> : <Icon n="print" />}{pdfBusy ? "מכינים את הקובץ" : "קובץ להדפסה A3"}
-              </button>
+              {["A5", "A3"].map((size) => (
+                <button className="btn" key={size} disabled={!!pdfBusy} onClick={() => pdf(size)}>
+                  {pdfBusy === size ? <span className="spin" /> : <Icon n="print" />}{pdfBusy === size ? "מכינים את הקובץ" : `קובץ להדפסה ${size}`}
+                </button>
+              ))}
             </div>
             {pdfErr && <div className="error" role="alert">{pdfErr}</div>}
           </>

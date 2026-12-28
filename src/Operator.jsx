@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { rpc, fn, appUrl, copyText } from "./api.js";
-import { Icon, printA3 } from "./ui.jsx";
+import { Icon, printMap, downloadPdf } from "./ui.jsx";
 import { WORLDS } from "./Participant.jsx";
 
 const STEP_LABEL = { story: "כותבים את הסיפור", review: "עורכים את הכיתוב", world: "בוחרים עולם" };
@@ -62,6 +62,9 @@ export default function Operator({ adminKey }) {
   const [asked, setAsked] = useState({});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
+  const [size, setSizeState] = useState(() => { try { return localStorage.getItem("masa_paper") === "A3" ? "A3" : "A5"; } catch { return "A5"; } });
+  const [picked, setPicked] = useState(() => new Set());
+  const [batch, setBatch] = useState(null);
   const sig = useRef("");
   const loading = useRef(false);
   const lastAll = useRef(0);
@@ -103,6 +106,30 @@ export default function Operator({ adminKey }) {
   }, [people]);
   const shown = people.filter((p) => filter === "all" || statusOf(p).key === filter).sort((a, b) => rank(a) - rank(b));
 
+  const setSize = (v) => { setSizeState(v); try { localStorage.setItem("masa_paper", v); } catch { /* */ } };
+  const ready = people.filter(PRINTABLE);
+  const shownReady = shown.filter(PRINTABLE);
+  const chosen = ready.filter((p) => picked.has(p.id));
+  const allShown = shownReady.length > 0 && shownReady.every((p) => picked.has(p.id));
+  const pick = (ids, on) => setPicked((prev) => { const n = new Set(prev); ids.forEach((id) => (on ? n.add(id) : n.delete(id))); return n; });
+  async function download(list) {
+    if (batch?.running || !list.length) return;
+    const who = [...list].sort((a, b) => a.name.localeCompare(b.name, "he"));
+    setNotice(""); setBatch({ running: true, done: 0, total: who.length });
+    try {
+      const fresh = await fn("admin_urls", { admin: adminKey });
+      const maps = who.map((p) => ({ id: p.id, name: p.name, url: (size === "A5" && fresh[p.id]?.a5) || fresh[p.id]?.print }));
+      const failed = await downloadPdf(maps, size, `מפות-המסע-${ws.name}-${size}`, (done) => setBatch((b) => ({ ...b, done })));
+      const bad = new Set(failed.map((m) => m.id));
+      setBatch({ size, failed: failed.map((m) => m.name), ids: who.filter((p) => !bad.has(p.id)).map((p) => p.id) });
+      setPicked(new Set());
+    } catch { setBatch(null); setNotice("הקובץ לא ירד. כדאי לבדוק את החיבור ולנסות שוב."); }
+  }
+  async function markBatch() {
+    const left = people.filter((p) => batch.ids.includes(p.id) && p.print_status !== "printed");
+    if (await act("batch", () => Promise.all(left.map((p) => rpc("masa_admin_update", { p_admin: adminKey, p_id: p.id, p_patch: { print_status: "printed" } }))))) setBatch(null);
+  }
+
   // פעולה אחת בכל רגע, וכישלון תמיד מוצג
   async function act(key, job) {
     if (busy) return false;
@@ -115,9 +142,9 @@ export default function Operator({ adminKey }) {
   const ask = (id, v) => setAsked((x) => ({ ...x, [id]: v }));
   const setPrint = (p, v) => act(p.id, () => rpc("masa_admin_update", { p_admin: adminKey, p_id: p.id, p_patch: { print_status: v } }));
   function doPrint(p) {
-    const u = urls[p.id]?.print || urls[p.id]?.view;
+    const u = (size === "A5" && urls[p.id]?.a5) || urls[p.id]?.print || urls[p.id]?.view;
     if (!u) { setNotice("המפה עוד נטענת. כדאי לנסות שוב בעוד רגע."); return; }
-    if (!printA3(u, `מפת המסע של ${p.name}`)) { setNotice("הדפדפן חסם את חלון ההדפסה. צריך לאשר חלונות קופצים לאתר הזה וללחוץ שוב על הדפסה."); return; }
+    if (!printMap(u, size, `מפת המסע של ${p.name}`)) { setNotice("הדפדפן חסם את חלון ההדפסה. צריך לאשר חלונות קופצים לאתר הזה וללחוץ שוב על הדפסה."); return; }
     setNotice("");
     if (p.print_status !== "printed") ask(p.id, true);
   }
@@ -166,6 +193,36 @@ export default function Operator({ adminKey }) {
           ))}
         </div>
 
+        {ready.length > 0 && (
+          <div className="tools">
+            <fieldset className="paper">
+              <legend>גודל הדף</legend>
+              {["A5", "A3"].map((v) => (
+                <label key={v} className={size === v ? "on" : ""}><input type="radio" name="paper" checked={size === v} disabled={!!batch?.running} onChange={() => setSize(v)} />{v}</label>
+              ))}
+            </fieldset>
+            <label className={`pick-all ${shownReady.length ? "" : "off"}`}>
+              <input type="checkbox" checked={allShown} disabled={!shownReady.length} onChange={(e) => pick(shownReady.map((p) => p.id), e.target.checked)} />
+              {filter === "all" ? "לסמן את כל המפות" : "לסמן את כל המפות ברשימה"}
+            </label>
+            <span className="grow" />
+            <button className="btn small" disabled={!chosen.length || !!batch?.running} onClick={() => download(chosen)}><Icon n="down2" size={18} />{chosen.length ? `להוריד מסומנות (${chosen.length})` : "להוריד מסומנות"}</button>
+            <button className="btn small primary" disabled={!!batch?.running} onClick={() => download(ready)}><Icon n="down2" size={18} />להוריד את כל המפות ({ready.length})</button>
+          </div>
+        )}
+        {batch && (
+          <div className="batch" role="status">
+            {batch.running ? <><span className="spin" /><span>מכינים את הקובץ: {batch.done} מתוך {batch.total}. לא לסגור את החלון.</span></> : (
+              <>
+                <span>{batch.ids.length === 1 ? "מפה אחת ירדה" : `${batch.ids.length} מפות ירדו`} בקובץ PDF אחד בגודל {batch.size}.{batch.failed.length > 0 && <b> לא ירדו: {batch.failed.join(", ")}.</b>}</span>
+                <span className="grow" />
+                <button className="btn small" disabled={!!busy} onClick={markBatch}>לסמן שהודפסו</button>
+                <button className="link-btn" onClick={() => setBatch(null)}>סגירה</button>
+              </>
+            )}
+          </div>
+        )}
+
         {shown.length === 0 ? (
           <div className="empty">{people.length === 0 ? <>עוד אין משתתפים. אפשר להקרין את <button className="btn small" onClick={() => setProj(true)}>מסך ההצטרפות</button></> : "אין כאן אף אחד כרגע."}</div>
         ) : (
@@ -178,7 +235,10 @@ export default function Operator({ adminKey }) {
                   const why = p.check_result?.flag ? reasons(p) : [];
                   const time = s.key === "write" ? writingTime(p) : "";
                   return (
-                    <article className="pcard" key={p.id}>
+                    <article className={`pcard ${picked.has(p.id) && PRINTABLE(p) ? "picked" : ""}`} key={p.id}>
+                      {PRINTABLE(p) && (
+                        <label className="pick"><input type="checkbox" checked={picked.has(p.id)} onChange={(e) => pick([p.id], e.target.checked)} aria-label={`לסמן את המפה של ${p.name}`} /></label>
+                      )}
                       {p.has_map && (
                         <button className="thumb" disabled={!u} onClick={() => setOpen(p.id)} aria-label={`לפתוח את המפה של ${p.name}`}>
                           {u ? <img src={u.thumb || u.view} alt="" loading="lazy" onError={imageFailed} /> : <span>טוענים…</span>}
@@ -195,7 +255,7 @@ export default function Operator({ adminKey }) {
                         )}
                         {p.has_map && (asked[p.id] ? <Asked p={p} busy={busy} yes={printed} no={() => ask(p.id, false)} /> : (
                           <div className="btns">
-                            {PRINTABLE(p) && <button className="btn small primary" onClick={() => doPrint(p)}><Icon n="print" size={18} />הדפסה</button>}
+                            {PRINTABLE(p) && <button className="btn small primary" onClick={() => doPrint(p)}><Icon n="print" size={18} />הדפסה {size}</button>}
                             <button className="btn small" onClick={() => setOpen(p.id)}><Icon n="eye" size={18} />צפייה</button>
                           </div>
                         ))}
@@ -229,8 +289,8 @@ export default function Operator({ adminKey }) {
             <div className="btns" style={{ display: "grid", gap: 8 }}>
               {notice && <div className="error" role="alert" style={{ marginTop: 0 }}>{notice}</div>}
               {asked[cur.id] ? <Asked p={cur} busy={busy} yes={printed} no={() => ask(cur.id, false)} />
-                : PRINTABLE(cur) && <button className="btn primary" onClick={() => doPrint(cur)}><Icon n="print" />הדפסה A3</button>}
-              {urls[cur.id]?.download && <a className="btn" href={urls[cur.id].download}><Icon n="down2" />הורדת הקובץ</a>}
+                : PRINTABLE(cur) && <button className="btn primary" onClick={() => doPrint(cur)}><Icon n="print" />הדפסה {size}</button>}
+              {urls[cur.id]?.download && <a className="btn" href={urls[cur.id].download}><Icon n="down2" />הורדת התמונה</a>}
               {!asked[cur.id] && (cur.print_status === "printed"
                 ? <button className="btn ghost" disabled={!!busy} onClick={() => setPrint(cur, "none")}>לבטל את הסימון שהודפסה</button>
                 : <button className="btn ghost" disabled={!!busy} onClick={() => setPrint(cur, "printed")}>לסמן שהודפסה</button>)}

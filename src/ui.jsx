@@ -136,18 +136,23 @@ export function ZoomView({ map, alt, onClose }) {
   );
 }
 
-// הדפסה ב-A3 לרוחב: חלון נפרד עם התמונה בלבד. נבנה ב-DOM, כי השם מגיע מהמשתתפים
-export function printA3(url, title = "מפת המסע") {
+// ב-A5 משאירים שוליים קטנים, כדי שהמדפסת לא תחתוך את המסגרת המצוירת. maxW: פיקסלים לרוחב העמוד
+const PAPER = {
+  A5: { w: 210, h: 148, pad: 4, maxW: 2480 },
+  A3: { w: 420, h: 297, pad: 0, maxW: 3900 },
+};
+// הדפסה לרוחב, ב-A5 או ב-A3: חלון נפרד עם התמונה בלבד. נבנה ב-DOM, כי השם מגיע מהמשתתפים
+export function printMap(url, size, title = "מפת המסע") {
   const w = window.open("", "_blank");
   if (!w) return false;
   const d = w.document;
   d.title = title;
   d.documentElement.dir = "rtl";
   const css = d.createElement("style");
-  css.textContent = `@page { size: A3 landscape; margin: 0 }
+  css.textContent = `@page { size: ${size} landscape; margin: 0 }
     html, body { margin: 0; height: 100%; background: #fff }
     body { display: flex; align-items: center; justify-content: center; font: 20px Rubik, sans-serif }
-    img { width: 100vw; height: 100vh; object-fit: contain }
+    img { width: 100vw; height: 100vh; object-fit: contain; box-sizing: border-box; padding: ${PAPER[size].pad}mm }
     p { position: absolute; margin: 0 }`;
   d.head.appendChild(css);
   const note = d.createElement("p");
@@ -162,19 +167,46 @@ export function printA3(url, title = "מפת המסע") {
   return true;
 }
 
-// PDF בגודל A3. קנבס באייפון מוגבל ל-16.7 מיליון פיקסלים, והמקור מעט גדול מזה
-export async function downloadPdf(url, name) {
+// מביא מפה אחת כ-JPEG. קובץ שכבר בגודל הנכון נכנס כמו שהוא, וגדול ממנו מוקטן בקנבס
+async function jpegFor(url, maxW) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`map ${r.status}`);
+  const blob = await r.blob();
+  const src = URL.createObjectURL(blob);
+  try {
+    const img = await loadImage(src);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (img.naturalWidth <= maxW && bytes[0] === 0xff && bytes[1] === 0xd8) return { bytes, r: img.naturalWidth / img.naturalHeight };
+    const k = Math.min(1, maxW / img.naturalWidth);
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const out = await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("canvas"))), "image/jpeg", 0.9));
+    const ratio = c.width / c.height;
+    c.width = c.height = 0;
+    return { bytes: new Uint8Array(await out.arrayBuffer()), r: ratio };
+  } finally { URL.revokeObjectURL(src); }
+}
+
+// קובץ PDF אחד, מפה בכל עמוד. מחזיר את מי שהמפה שלו לא ירדה, והשאר נכנסים לקובץ
+export async function downloadPdf(maps, size, name, onStep = () => {}) {
   const { jsPDF } = await import("jspdf");
-  const img = await loadImage(url, true);
-  const k = Math.min(1, Math.sqrt(16000000 / (img.naturalWidth * img.naturalHeight)));
-  const c = document.createElement("canvas");
-  c.width = Math.floor(img.naturalWidth * k); c.height = Math.floor(img.naturalHeight * k);
-  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  const data = c.toDataURL("image/jpeg", 0.92);
-  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a3" });
-  const W = 420, H = 297, r = c.width / c.height;
-  let w = W, h = W / r;
-  if (h > H) { h = H; w = H * r; }
-  pdf.addImage(data, "JPEG", (W - w) / 2, (H - h) / 2, w, h);
-  pdf.save(`${name}.pdf`);
+  const { w: W, h: H, pad, maxW } = PAPER[size];
+  const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: [W, H] });
+  const failed = [];
+  let pages = 0;
+  for (let i = 0; i < maps.length; i += 3) {
+    const got = await Promise.all(maps.slice(i, i + 3).map((m) => jpegFor(m.url, maxW).catch(() => jpegFor(m.url, maxW)).catch(() => null)));
+    got.forEach((g, n) => {
+      if (!g) { failed.push(maps[i + n]); return; }
+      if (pages++) pdf.addPage([W, H], "landscape");
+      let w = W - pad * 2, h = w / g.r;
+      if (h > H - pad * 2) { h = H - pad * 2; w = h * g.r; }
+      pdf.addImage(g.bytes, "JPEG", (W - w) / 2, (H - h) / 2, w, h, undefined, "NONE");
+    });
+    onStep(Math.min(i + 3, maps.length));
+  }
+  if (!pages) throw new Error("no maps");
+  await pdf.save(`${name}.pdf`, { returnPromise: true });
+  return failed;
 }
