@@ -499,7 +499,7 @@ ${side}
 ${mt.horizon ? `Beyond station ${n}, at the far left edge, the road continues to: ${mt.horizon}.` : ""}
 ${mt.anchor_object ? `A small ${mt.anchor_object} is with the traveler at station 1 and again at station ${n}, at natural size. Nowhere else.` : ""}
 ${p.notes ? `A personal detail the owner asked for, worked naturally into one scene, once: ${p.notes}.` : ""}
-People are small and distant, with varied, natural Israeli and Mediterranean looks and everyday modern clothes, bare-headed or in weather hats only; no close-up faces. No flags, no national, religious or military symbols, no logos, no gravestones.
+People are small and distant, with varied, natural Israeli and Mediterranean looks and everyday modern clothes, bare-headed or in weather hats only; no close-up faces. Every person is clearly and modestly clothed, however small or far away; in pools and at the sea swimmers wear full colourful swim shirts and shorts, and a scene with a pool or the sea shows at most four people in all, with no spectators, crowd or sunbathers. No flags and no flagpoles on any building, no national, religious or military symbols, no logos, no gravestones.
 
 LETTERING, all in Hebrew, right to left, in one bold clean legible typeface. Every label is on a light clean plate with strong contrast, beside its own medallion. All station plates share one design: the top line is a smaller regular-weight dark brown caption, still large enough that every letter is sharp; the MIDDLE line is the chapter name, by far the largest and boldest on the plate; the bottom line is small and dark. Side-path plates are one line, large enough to read easily. Copy each one exactly, letter by letter:
 Title, large, on a banner at the top center: "${mt.title}"
